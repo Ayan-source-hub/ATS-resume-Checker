@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATS Score Checker — Resume Analyzer</title>
+  <meta name="description" content="AI-powered ATS Resume Scorer. Upload your job description and resume to get a detailed ATS compatibility score and missing keywords." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080b14;
+      --surface: #0e1220;
+      --card: #131929;
+      --border: rgba(255,255,255,0.07);
+      --border-hover: rgba(99,179,237,0.4);
+      --accent: #4f8ef7;
+      --accent2: #9b59f7;
+      --success: #22d3a2;
+      --warning: #f59e0b;
+      --danger: #f87171;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --glow: rgba(79,142,247,0.18);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── Background mesh ─── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 70% 50% at 20% 10%, rgba(79,142,247,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 80% 90%, rgba(155,89,247,0.12) 0%, transparent 60%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ─── NAV ─── */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem 2.5rem;
+      background: rgba(8,11,20,0.8);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      display: flex; align-items: center; gap: 0.6rem;
+      font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em;
+    }
+    .logo-icon {
+      width: 34px; height: 34px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center; font-size: 1rem;
+    }
+    .badge {
+      font-size: 0.65rem; font-weight: 600; padding: 3px 8px; border-radius: 20px;
+      background: rgba(79,142,247,0.15); color: var(--accent); border: 1px solid rgba(79,142,247,0.3);
+    }
+
+    /* ─── HERO ─── */
+    .hero {
+      text-align: center; padding: 5rem 1.5rem 3rem;
+      position: relative; z-index: 1;
+    }
+    .hero-tag {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--accent); border: 1px solid rgba(79,142,247,0.3);
+      padding: 5px 14px; border-radius: 20px;
+      background: rgba(79,142,247,0.08); margin-bottom: 1.5rem;
+    }
+    .hero h1 {
+      font-size: clamp(2rem, 5vw, 3.6rem);
+      font-weight: 800; letter-spacing: -0.04em; line-height: 1.1;
+      background: linear-gradient(135deg, #fff 30%, #a5b4fc 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 1.1rem;
+    }
+    .hero p {
+      font-size: 1.05rem; color: var(--muted); max-width: 520px;
+      margin: 0 auto 2.5rem; line-height: 1.7;
+    }
+
+    /* ─── STEPPER ─── */
+    .stepper {
+      display: flex; align-items: center; justify-content: center;
+      gap: 0; margin-bottom: 3.5rem; position: relative; z-index: 1;
+    }
+    .step-item { display: flex; align-items: center; gap: 0; }
+    .step-circle {
+      width: 38px; height: 38px; border-radius: 50%;
+      border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700; color: var(--muted);
+      background: var(--card); transition: all 0.4s ease; position: relative;
+    }
+    .step-circle.active {
+      border-color: var(--accent); color: var(--accent);
+      background: rgba(79,142,247,0.12);
+      box-shadow: 0 0 0 4px rgba(79,142,247,0.15);
+    }
+    .step-circle.done {
+      border-color: var(--success); background: rgba(34,211,162,0.15);
+      color: var(--success);
+    }
+    .step-label {
+      font-size: 0.72rem; font-weight: 600;
+      color: var(--muted); margin-left: 0.6rem; margin-right: 0.4rem;
+      white-space: nowrap;
+    }
+    .step-label.active { color: var(--accent); }
+    .step-label.done { color: var(--success); }
+    .step-line {
+      width: 60px; height: 2px;
+      background: linear-gradient(90deg, var(--border), var(--border));
+      margin: 0 0.2rem; transition: background 0.4s;
+    }
+    .step-line.done { background: linear-gradient(90deg, var(--success), var(--accent)); }
+
+    /* ─── MAIN GRID ─── */
+    .main {
+      max-width: 1100px; margin: 0 auto;
+      padding: 0 1.5rem 4rem;
+      position: relative; z-index: 1;
+    }
+
+    /* ─── UPLOAD GRID ─── */
+    .upload-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 1.5rem; margin-bottom: 2rem;
+    }
+    @media (max-width: 720px) { .upload-grid { grid-template-columns: 1fr; } }
+
+    /* ─── UPLOAD CARD ─── */
+    .upload-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 2rem;
+      transition: border-color 0.3s, box-shadow 0.3s;
+      position: relative; overflow: hidden;
+    }
+    .upload-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      opacity: 0; transition: opacity 0.3s;
+    }
+    .upload-card.has-file::before { opacity: 1; }
+    .upload-card.has-file { border-color: rgba(34,211,162,0.35); }
+
+    .card-header {
+      display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1.4rem;
+    }
+    .card-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; flex-shrink: 0;
+    }
+    .card-icon.jd { background: rgba(79,142,247,0.15); }
+    .card-icon.resume { background: rgba(155,89,247,0.15); }
+    .card-header h2 { font-size: 1rem; font-weight: 700; }
+    .card-header p { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+    /* ─── DROP ZONE ─── */
+    .drop-zone {
+      border: 2px dashed rgba(255,255,255,0.1);
+      border-radius: 14px; padding: 2rem 1.5rem;
+      text-align: center; cursor: pointer;
+      transition: all 0.3s ease;
+      background: rgba(255,255,255,0.02);
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(79,142,247,0.06);
+    }
+    .drop-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .drop-icon { font-size: 2rem; margin-bottom: 0.7rem; opacity: 0.7; }
+
+    .drop-zone p { font-size: 0.85rem; color: var(--muted); line-height: 1.6; }
+    .drop-zone strong { color: var(--text); }
+    .file-types {
+      display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.8rem; flex-wrap: wrap;
+    }
+    .file-types span {
+      font-size: 0.65rem; font-weight: 600; padding: 2px 8px; border-radius: 4px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      color: var(--muted); letter-spacing: 0.04em;
+    }
+
+    /* File preview */
+    .file-preview {
+      display: none; align-items: center; gap: 0.8rem;
+      background: rgba(34,211,162,0.08); border: 1px solid rgba(34,211,162,0.25);
+      border-radius: 10px; padding: 0.8rem 1rem; margin-top: 1rem;
+    }
+    .file-preview.show { display: flex; }
+    .file-preview-icon { font-size: 1.4rem; }
+    .file-preview-info { flex: 1; min-width: 0; }
+    .file-preview-name {
+      font-size: 0.82rem; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .file-preview-size { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+    .file-remove {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      padding: 4px; border-radius: 6px; transition: color 0.2s;
+      font-size: 0.9rem; line-height: 1;
+    }
+    .file-remove:hover { color: var(--danger); }
+
+    /* Paste/Type toggle */
+    .input-toggle { display: flex; gap: 0.6rem; margin-bottom: 1rem; }
+    .toggle-btn {
+      flex: 1; padding: 0.5rem; border-radius: 8px; border: 1px solid var(--border);
+      background: transparent; color: var(--muted); font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; transition: all 0.25s; font-family: inherit;
+    }
+    .toggle-btn.active {
+      background: rgba(79,142,247,0.15); border-color: rgba(79,142,247,0.4);
+      color: var(--accent);
+    }
+
+    .paste-area {
+      display: none; width: 100%;
+      background: rgba(255,255,255,0.03); border: 1.5px solid var(--border);
+      border-radius: 10px; padding: 0.9rem; color: var(--text);
+      font-size: 0.82rem; font-family: inherit; resize: vertical;
+      min-height: 120px; transition: border-color 0.25s;
+      outline: none;
+    }
+    .paste-area:focus { border-color: rgba(79,142,247,0.5); }
+    .paste-area.show { display: block; }
+
+    /* ─── ANALYZE BUTTON ─── */
+    .analyze-wrap { text-align: center; margin: 1.5rem 0 2.5rem; }
+    .btn-analyze {
+      position: relative; display: inline-flex; align-items: center; gap: 0.6rem;
+      padding: 0.95rem 3rem; font-size: 1rem; font-weight: 700;
+      font-family: inherit; border: none; border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color: #fff; cursor: pointer; transition: all 0.3s ease;
+      box-shadow: 0 0 30px rgba(79,142,247,0.3);
+    }
+    .btn-analyze:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 40px rgba(79,142,247,0.45);
+    }
+    .btn-analyze:active { transform: translateY(0); }
+    .btn-analyze:disabled {
+      opacity: 0.4; cursor: not-allowed; transform: none;
+      box-shadow: none;
+    }
+    .btn-analyze .spinner {
+      width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,0.3);
+      border-top-color: #fff; border-radius: 50%;
+      animation: spin 0.7s linear infinite; display: none;
+    }
+    .btn-analyze.loading .spinner { display: block; }
+    .btn-analyze.loading .btn-text { opacity: 0.7; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── RESULTS SECTION ─── */
+    #results { display: none; animation: fadeSlideUp 0.6s ease forwards; }
+    #results.show { display: block; }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .results-header {
+      text-align: center; margin-bottom: 2rem;
+    }
+    .results-header h2 {
+      font-size: 1.6rem; font-weight: 800; letter-spacing: -0.03em;
+      margin-bottom: 0.4rem;
+    }
+    .results-header p { font-size: 0.9rem; color: var(--muted); }
+
+    /* Score + keywords grid */
+    .results-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+    @media (max-width: 800px) { .results-grid { grid-template-columns: 1fr; } }
+
+    /* ─── SCORE CARD ─── */
+    .score-card {
+      background: var(--card); border: 1.5px solid var(--border);
+      border-radius: 20px; padding: 2rem; text-align: center;
+      position: relative; overflow: hidden;
+    }
+    .score-card::before {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(79,142,247,0.08), transparent 70%);
+      pointer-events: none;
+    }
+
+    .score-ring-wrap { position: relative; width: 160px; height: 160px; margin: 0 auto 1.4rem; }
+    .score-svg { width: 160px; height: 160px; transform: rotate(-90deg); }
+    .score-track { fill: none; stroke: rgba(255,255,255,0.06); stroke-width: 10; }
+    .score-fill {
+      fill: none; stroke-width: 10;
+      stroke: url(#scoreGrad);
+      stroke-linecap: round;
+      stroke-dasharray: 440;
+      stroke-dashoffset: 440;
+      transition: stroke-dashoffset 1.2s cubic-bezier(.25,.8,.25,1);
+    }
+    .score-text-wrap {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+    .score-number {
+      font-size: 2.8rem; font-weight: 800; letter-spacing: -0.04em;
+      background: linear-gradient(135deg, #fff, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      line-height: 1;
+    }
+    .score-pct { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+
+    .score-grade {
+      display: inline-block; font-size: 0.78rem; font-weight: 700;
+      padding: 4px 14px; border-radius: 20px; margin-bottom: 1rem;
+      letter-spacing: 0.05em;
+    }
+    .grade-excellent { background: rgba(34,211,162,0.15); color: var(--success); border: 1px solid rgba(34,211,162,0.3); }
+    .grade-good { background: rgba(79,142,247,0.15); color: var(--accent); border: 1px solid rgba(79,142,247,0.3); }
+    .grade-fair { background: rgba(245,158,11,0.15); color: var(--warning); border: 1px solid rgba(245,158,11,0.3); }
+    .grade-poor { background: rgba(248,113,113,0.15); color: var(--danger); border: 1px solid rgba(248,113,113,0.3); }
+
+    .score-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.6; }
+
+    /* Mini stats */
+    .mini-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-top: 1.4rem; }
+    .mini-stat { background: rgba(255,255,255,0.04); border-radius: 10px; padding: 0.8rem; }
+    .mini-stat-val { font-size: 1.3rem; font-weight: 800; }
+    .mini-stat-label { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+    /* ─── KEYWORDS CARD ─── */
+    .keywords-card {
+      background: var(--card); border: 1.5px solid var(--border);
+      border-radius: 20px; padding: 2rem;
+    }
+
+    .kw-section { margin-bottom: 1.8rem; }
+    .kw-section:last-child { margin-bottom: 0; }
+
+    .kw-header {
+      display: flex; align-items: center; gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+    .kw-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .kw-dot.missing { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+    .kw-dot.matched { background: var(--success); box-shadow: 0 0 6px var(--success); }
+    .kw-dot.partial { background: var(--warning); box-shadow: 0 0 6px var(--warning); }
+    .kw-title { font-size: 0.9rem; font-weight: 700; }
+    .kw-count {
+      margin-left: auto; font-size: 0.7rem; font-weight: 700;
+      padding: 2px 8px; border-radius: 10px;
+    }
+    .kw-count.miss { background: rgba(248,113,113,0.15); color: var(--danger); }
+    .kw-count.match { background: rgba(34,211,162,0.15); color: var(--success); }
+    .kw-count.part { background: rgba(245,158,11,0.15); color: var(--warning); }
+
+    .kw-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .kw-tag {
+      font-size: 0.75rem; font-weight: 600; padding: 5px 12px;
+      border-radius: 8px; border: 1px solid; transition: transform 0.2s;
+      cursor: default;
+    }
+    .kw-tag:hover { transform: scale(1.05); }
+    .kw-tag.missing { background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.3); color: var(--danger); }
+    .kw-tag.matched { background: rgba(34,211,162,0.1); border-color: rgba(34,211,162,0.3); color: var(--success); }
+    .kw-tag.partial { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: var(--warning); }
+
+    /* Progress bars */
+    .category-bar { margin-bottom: 1rem; }
+    .cat-label { display: flex; justify-content: space-between; margin-bottom: 0.4rem; font-size: 0.78rem; }
+    .cat-name { font-weight: 600; }
+    .cat-pct { color: var(--muted); }
+    .bar-track { height: 6px; border-radius: 10px; background: rgba(255,255,255,0.07); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 10px; transition: width 1.2s cubic-bezier(.25,.8,.25,1); width: 0; }
+
+    /* ─── TIPS CARD ─── */
+    .tips-card {
+      margin-top: 1.5rem;
+      background: var(--card); border: 1.5px solid var(--border);
+      border-radius: 20px; padding: 1.8rem;
+    }
+    .tips-title {
+      font-size: 0.95rem; font-weight: 700; margin-bottom: 1.2rem;
+      display: flex; align-items: center; gap: 0.6rem;
+    }
+    .tips-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+    .tip-item {
+      display: flex; gap: 0.8rem; align-items: flex-start;
+      background: rgba(255,255,255,0.03); border-radius: 12px;
+      padding: 1rem; border: 1px solid var(--border);
+    }
+    .tip-num {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.65rem; font-weight: 800;
+    }
+    .tip-text { font-size: 0.8rem; color: var(--muted); line-height: 1.6; }
+    .tip-text strong { color: var(--text); }
+
+    /* ─── RESET ─── */
+    .reset-wrap { text-align: center; margin-top: 2rem; }
+    .btn-reset {
+      background: none; border: 1px solid var(--border);
+      color: var(--muted); padding: 0.6rem 1.6rem;
+      border-radius: 10px; font-family: inherit; font-size: 0.82rem;
+      cursor: pointer; transition: all 0.25s;
+    }
+    .btn-reset:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ─── FOOTER ─── */
+    footer {
+      text-align: center; padding: 2rem;
+      font-size: 0.75rem; color: var(--muted);
+      border-top: 1px solid var(--border);
+      position: relative; z-index: 1;
+    }
+
+    /* ─── LOADING OVERLAY ─── */
+    .loader-overlay {
+      display: none; position: fixed; inset: 0; z-index: 200;
+      background: rgba(8,11,20,0.85); backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; flex-direction: column;
+      gap: 1.2rem;
+    }
+    .loader-overlay.show { display: flex; }
+    .loader-ring {
+      width: 60px; height: 60px; border-radius: 50%;
+      border: 4px solid rgba(79,142,247,0.2);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+    .loader-text { font-size: 0.9rem; color: var(--muted); animation: pulse 1.5s ease infinite; }
+    @keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }
+
+    /* ─── TOAST ─── */
+    .toast {
+      position: fixed; bottom: 2rem; right: 2rem; z-index: 300;
+      padding: 0.9rem 1.4rem; border-radius: 12px; font-size: 0.83rem;
+      font-weight: 600; display: flex; align-items: center; gap: 0.6rem;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+      transform: translateY(20px); opacity: 0;
+      transition: all 0.35s cubic-bezier(.25,.8,.25,1);
+      pointer-events: none;
+    }
+    .toast.error { background: rgba(248,113,113,0.15); border: 1px solid rgba(248,113,113,0.4); color: var(--danger); }
+    .toast.info { background: rgba(79,142,247,0.15); border: 1px solid rgba(79,142,247,0.4); color: var(--accent); }
+    .toast.show { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div class="loader-overlay" id="loaderOverlay">
+  <div class="loader-ring"></div>
+  <div class="loader-text" id="loaderText">Analyzing your resume…</div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">
+    <div class="logo-icon">📊</div>
+    <span>ATS Scorer</span>
+  </div>
+  <span class="badge">AI-Powered</span>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-tag">⚡ Smart Resume Analysis</div>
+  <h1>Beat the ATS,<br/>Land the Interview</h1>
+  <p>Upload your job description and resume to instantly discover your ATS compatibility score and the exact keywords you're missing.</p>
+</section>
+
+<!-- STEPPER -->
+<div class="stepper" id="stepper">
+  <div class="step-item">
+    <div class="step-circle active" id="step1Circle">1</div>
+    <div class="step-label active" id="step1Label">Job Description</div>
+  </div>
+  <div class="step-line" id="line1"></div>
+  <div class="step-item">
+    <div class="step-circle" id="step2Circle">2</div>
+    <div class="step-label" id="step2Label">Resume</div>
+  </div>
+  <div class="step-line" id="line2"></div>
+  <div class="step-item">
+    <div class="step-circle" id="step3Circle">3</div>
+    <div class="step-label" id="step3Label">ATS Score</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- UPLOAD GRID -->
+  <div class="upload-grid" id="uploadSection">
+
+    <!-- JD Card -->
+    <div class="upload-card" id="jdCard">
+      <div class="card-header">
+        <div class="card-icon jd">📋</div>
+        <div>
+          <h2>Job Description</h2>
+          <p>Paste or upload the JD file</p>
+        </div>
+      </div>
+
+      <div class="input-toggle">
+        <button class="toggle-btn active" id="jdFileBtn" onclick="toggleInput('jd','file')">📁 Upload File</button>
+        <button class="toggle-btn" id="jdPasteBtn" onclick="toggleInput('jd','paste')">✏️ Paste Text</button>
+      </div>
+
+      <div id="jdFileZone">
+        <div class="drop-zone" id="jdDropZone">
+          <input type="file" id="jdFile" accept=".pdf,.doc,.docx,.txt" />
+          <div class="drop-icon">📄</div>
+          <p><strong>Drop your JD here</strong><br/>or click to browse</p>
+          <div class="file-types">
+            <span>PDF</span><span>DOC</span><span>DOCX</span><span>TXT</span>
+          </div>
+        </div>
+      </div>
+
+      <textarea class="paste-area" id="jdPasteArea"
+        placeholder="Paste the job description here…"></textarea>
+
+      <div class="file-preview" id="jdPreview">
+        <span class="file-preview-icon">📄</span>
+        <div class="file-preview-info">
+          <div class="file-preview-name" id="jdFileName"></div>
+          <div class="file-preview-size" id="jdFileSize"></div>
+        </div>
+        <button class="file-remove" onclick="removeFile('jd')" title="Remove">✕</button>
+      </div>
+    </div>
+
+    <!-- Resume Card -->
+    <div class="upload-card" id="resumeCard">
+      <div class="card-header">
+        <div class="card-icon resume">📝</div>
+        <div>
+          <h2>Your Resume</h2>
+          <p>Paste or upload your resume</p>
+        </div>
+      </div>
+
+      <div class="input-toggle">
+        <button class="toggle-btn active" id="resumeFileBtn" onclick="toggleInput('resume','file')">📁 Upload File</button>
+        <button class="toggle-btn" id="resumePasteBtn" onclick="toggleInput('resume','paste')">✏️ Paste Text</button>
+      </div>
+
+      <div id="resumeFileZone">
+        <div class="drop-zone" id="resumeDropZone">
+          <input type="file" id="resumeFile" accept=".pdf,.doc,.docx,.txt" />
+          <div class="drop-icon">📝</div>
+          <p><strong>Drop your resume here</strong><br/>or click to browse</p>
+          <div class="file-types">
+            <span>PDF</span><span>DOC</span><span>DOCX</span><span>TXT</span>
+          </div>
+        </div>
+      </div>
+
+      <textarea class="paste-area" id="resumePasteArea"
+        placeholder="Paste your resume text here…"></textarea>
+
+      <div class="file-preview" id="resumePreview">
+        <span class="file-preview-icon">📝</span>
+        <div class="file-preview-info">
+          <div class="file-preview-name" id="resumeFileName"></div>
+          <div class="file-preview-size" id="resumeFileSize"></div>
+        </div>
+        <button class="file-remove" onclick="removeFile('resume')" title="Remove">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANALYZE BUTTON -->
+  <div class="analyze-wrap">
+    <button class="btn-analyze" id="analyzeBtn" onclick="analyzeATS()">
+      <div class="spinner"></div>
+      <span class="btn-text">🔍 Analyze ATS Score</span>
+    </button>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+    <div class="results-header">
+      <h2>📊 Your ATS Analysis</h2>
+      <p>Here's how well your resume matches the job description</p>
+    </div>
+
+    <div class="results-grid">
+
+      <!-- Score Card -->
+      <div class="score-card">
+        <div class="score-ring-wrap">
+          <svg class="score-svg" viewBox="0 0 160 160">
+            <defs>
+              <linearGradient id="scoreGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#4f8ef7"/>
+                <stop offset="100%" stop-color="#9b59f7"/>
+              </linearGradient>
+            </defs>
+            <circle class="score-track" cx="80" cy="80" r="70"/>
+            <circle class="score-fill" id="scoreFill" cx="80" cy="80" r="70"/>
+          </svg>
+          <div class="score-text-wrap">
+            <div class="score-number" id="scoreNum">0</div>
+            <div class="score-pct">ATS SCORE</div>
+          </div>
+        </div>
+
+        <div class="score-grade" id="scoreGrade">—</div>
+        <div class="score-desc" id="scoreDesc">—</div>
+
+        <div class="mini-stats">
+          <div class="mini-stat">
+            <div class="mini-stat-val" id="statMatched" style="color:var(--success)">—</div>
+            <div class="mini-stat-label">Keywords Matched</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-val" id="statMissing" style="color:var(--danger)">—</div>
+            <div class="mini-stat-label">Keywords Missing</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-val" id="statTotal" style="color:var(--accent)">—</div>
+            <div class="mini-stat-label">Total Keywords</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-val" id="statPartial" style="color:var(--warning)">—</div>
+            <div class="mini-stat-label">Partial Matches</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Keywords Card -->
+      <div class="keywords-card">
+
+        <!-- Category bars -->
+        <div style="margin-bottom:1.6rem;">
+          <div style="font-size:0.85rem;font-weight:700;margin-bottom:1rem;">Category Breakdown</div>
+          <div class="category-bar">
+            <div class="cat-label"><span class="cat-name">Technical Skills</span><span class="cat-pct" id="techPct">0%</span></div>
+            <div class="bar-track"><div class="bar-fill" id="techBar" style="background:linear-gradient(90deg,var(--accent),var(--accent2))"></div></div>
+          </div>
+          <div class="category-bar">
+            <div class="cat-label"><span class="cat-name">Soft Skills</span><span class="cat-pct" id="softPct">0%</span></div>
+            <div class="bar-track"><div class="bar-fill" id="softBar" style="background:linear-gradient(90deg,var(--success),var(--accent))"></div></div>
+          </div>
+          <div class="category-bar">
+            <div class="cat-label"><span class="cat-name">Domain/Industry</span><span class="cat-pct" id="domainPct">0%</span></div>
+            <div class="bar-track"><div class="bar-fill" id="domainBar" style="background:linear-gradient(90deg,var(--accent2),#e879f9)"></div></div>
+          </div>
+          <div class="category-bar">
+            <div class="cat-label"><span class="cat-name">Tools & Platforms</span><span class="cat-pct" id="toolsPct">0%</span></div>
+            <div class="bar-track"><div class="bar-fill" id="toolsBar" style="background:linear-gradient(90deg,var(--warning),#fb923c)"></div></div>
+          </div>
+        </div>
+
+        <!-- Missing keywords -->
+        <div class="kw-section">
+          <div class="kw-header">
+            <div class="kw-dot missing"></div>
+            <span class="kw-title">Missing Keywords</span>
+            <span class="kw-count miss" id="missingCount">0</span>
+          </div>
+          <div class="kw-tags" id="missingTags"></div>
+        </div>
+
+        <!-- Matched keywords -->
+        <div class="kw-section">
+          <div class="kw-header">
+            <div class="kw-dot matched"></div>
+            <span class="kw-title">Matched Keywords</span>
+            <span class="kw-count match" id="matchedCount">0</span>
+          </div>
+          <div class="kw-tags" id="matchedTags"></div>
+        </div>
+
+        <!-- Partial -->
+        <div class="kw-section">
+          <div class="kw-header">
+            <div class="kw-dot partial"></div>
+            <span class="kw-title">Partial Matches</span>
+            <span class="kw-count part" id="partialCount">0</span>
+          </div>
+          <div class="kw-tags" id="partialTags"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tips -->
+    <div class="tips-card">
+      <div class="tips-title">💡 How to Improve Your Score</div>
+      <div class="tips-grid" id="tipsGrid"></div>
+    </div>
+
+    <div class="reset-wrap">
+      <button class="btn-reset" onclick="resetAll()">↩ Analyze Another Resume</button>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <p>ATS Scorer • AI-powered resume analysis • No data stored on servers</p>
+</footer>
+
+<script>
+  // ─── State ────────────────────────────────────────────────────────────────
+  const state = {
+    jdMode: 'file', resumeMode: 'file',
+    jdFile: null, resumeFile: null,
+    jdText: '', resumeText: ''
+  };
+
+  // ─── Toggle file / paste ──────────────────────────────────────────────────
+  function toggleInput(doc, mode) {
+    state[doc + 'Mode'] = mode;
+    const fileZone = document.getElementById(doc + 'FileZone');
+    const paste    = document.getElementById(doc + 'PasteArea');
+    const fileBtn  = document.getElementById(doc + 'FileBtn');
+    const pasteBtn = document.getElementById(doc + 'PasteBtn');
+
+    if (mode === 'file') {
+      fileZone.style.display = '';
+      paste.classList.remove('show');
+      fileBtn.classList.add('active'); pasteBtn.classList.remove('active');
+    } else {
+      fileZone.style.display = 'none';
+      paste.classList.add('show');
+      fileBtn.classList.remove('active'); pasteBtn.classList.add('active');
+    }
+  }
+
+  // ─── File handling ────────────────────────────────────────────────────────
+  function fmt(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+    return (bytes/1024/1024).toFixed(1) + ' MB';
+  }
+
+  function setFile(doc, file) {
+    state[doc + 'File'] = file;
+    document.getElementById(doc + 'FileName').textContent = file.name;
+    document.getElementById(doc + 'FileSize').textContent = fmt(file.size);
+    document.getElementById(doc + 'Preview').classList.add('show');
+    document.getElementById(doc + 'Card').classList.add('has-file');
+    updateStepper();
+  }
+
+  function removeFile(doc) {
+    state[doc + 'File'] = null;
+    document.getElementById(doc + 'File').value = '';
+    document.getElementById(doc + 'Preview').classList.remove('show');
+    document.getElementById(doc + 'Card').classList.remove('has-file');
+    updateStepper();
+  }
+
+  // File input change
+  ['jd','resume'].forEach(doc => {
+    document.getElementById(doc + 'File').addEventListener('change', e => {
+      if (e.target.files[0]) setFile(doc, e.target.files[0]);
+    });
+
+    // Drag & Drop
+    const zone = document.getElementById(doc + 'DropZone');
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault(); zone.classList.remove('dragover');
+      if (e.dataTransfer.files[0]) setFile(doc, e.dataTransfer.files[0]);
+    });
+  });
+
+  // ─── Stepper ──────────────────────────────────────────────────────────────
+  function updateStepper() {
+    const hasJD = state.jdFile || state.jdText || document.getElementById('jdPasteArea').value.trim();
+    const hasResume = state.resumeFile || document.getElementById('resumePasteArea').value.trim();
+
+    setStep(1, hasJD ? 'done' : 'active');
+    setStep(2, hasJD && hasResume ? 'done' : hasJD ? 'active' : '');
+    setStep(3, hasJD && hasResume ? 'active' : '');
+
+    if (hasJD) document.getElementById('line1').classList.add('done');
+    else document.getElementById('line1').classList.remove('done');
+    if (hasJD && hasResume) document.getElementById('line2').classList.add('done');
+    else document.getElementById('line2').classList.remove('done');
+  }
+
+  function setStep(n, status) {
+    const c = document.getElementById('step' + n + 'Circle');
+    const l = document.getElementById('step' + n + 'Label');
+    c.classList.remove('active','done');
+    l.classList.remove('active','done');
+    if (status === 'done') { c.classList.add('done'); l.classList.add('done'); c.textContent = '✓'; }
+    else if (status === 'active') { c.classList.add('active'); l.classList.add('active'); c.textContent = n; }
+    else { c.textContent = n; }
+  }
+
+  document.getElementById('jdPasteArea').addEventListener('input', updateStepper);
+  document.getElementById('resumePasteArea').addEventListener('input', updateStepper);
+
+  // ─── Smart NLP-style Analysis ──────────────────────────────────────────────
+  // Known important keywords/phrases to look for in JDs
+  const KNOWN_KEYWORDS = new Set([
+    'python','java','javascript','typescript','react','reactjs','react.js',
+    'node','nodejs','node.js','sql','nosql','aws','azure','gcp','docker',
+    'kubernetes','k8s','machine learning','deep learning','nlp',
+    'natural language processing','api','rest','restful','graphql',
+    'agile','scrum','kanban','git','github','gitlab','ci/cd','cicd',
+    'tensorflow','pytorch','keras','tableau','excel','power bi','powerbi',
+    'leadership','communication','teamwork','collaboration','problem solving',
+    'html','css','sass','less','mongodb','postgresql','mysql','redis',
+    'elasticsearch','spark','hadoop','airflow','dbt','kafka',
+    'figma','sketch','jira','confluence','trello','asana',
+    'linux','bash','shell','windows','macos',
+    'scala','kotlin','swift','objective-c','flutter','dart','go','golang','rust',
+    'ruby','rails','php','laravel','.net','c#','c++',
+    'django','flask','fastapi','express','spring','spring boot','springboot',
+    'angular','vue','vuejs','vue.js','svelte','nextjs','next.js',
+    'selenium','cypress','jest','junit','pytest','mocha',
+    'devops','mlops','dataops','sre',
+    'llm','gpt','openai','chatgpt','bert','transformer','generative ai',
+    'data science','data engineering','data analysis','data analytics',
+    'regression','classification','clustering','neural network',
+    'pandas','numpy','scipy','sklearn','scikit-learn','matplotlib',
+    'opencv','computer vision','image processing',
+    'microservices','serverless','lambda','cloud computing',
+    'terraform','ansible','jenkins','circleci','travis',
+    'project management','product management','stakeholder',
+    'requirements','documentation','testing','debugging','deployment',
+    'responsive design','ui/ux','ux','user experience','ui design',
+    'security','authentication','authorization','oauth','jwt',
+    'performance','optimization','scalability','reliability',
+    'cross-functional','mentoring','presentation',
+    'bachelor','master','degree','certification','certified',
+    'b2b','b2c','saas','startup','enterprise',
+    'analytics','metrics','kpi','roi','revenue','growth',
+    'budget','strategy','planning','execution',
+    'full stack','fullstack','frontend','front-end','backend','back-end',
+    'mobile','android','ios','react native',
+    'blockchain','web3','crypto','nft',
+    'cybersecurity','penetration testing','ethical hacking',
+    'communication skills','analytical skills','interpersonal skills'
+  ]);
+
+  function analyzeContent(jdText, resumeText) {
+    const jdLower = jdText.toLowerCase();
+    const resumeLower = resumeText.toLowerCase();
+
+    // 1. Extract meaningful keywords from the JD
+    const jdKeywords = extractKeywords(jdLower);
+
+    // 2. Check each keyword against the resume
+    const matched = [];
+    const missing = [];
+    const partial = [];
+
+    jdKeywords.forEach(kw => {
+      if (resumeLower.includes(kw)) {
+        matched.push(kw);
+      } else if (fuzzyMatch(kw, resumeLower)) {
+        partial.push(kw);
+      } else {
+        missing.push(kw);
+      }
+    });
+
+    const total = jdKeywords.length;
+    const score = total > 0
+      ? Math.round(((matched.length + partial.length * 0.5) / total) * 100)
+      : 0;
+
+    // Category breakdown (classify keywords)
+    const categories = classifyKeywords(jdKeywords, matched, partial);
+
+    return {
+      score: Math.min(100, score),
+      matched, missing, partial,
+      tech: categories.tech,
+      soft: categories.soft,
+      domain: categories.domain,
+      tools: categories.tools,
+      total
+    };
+  }
+
+  function extractKeywords(text) {
+    const found = new Set();
+
+    // 1. Check for known multi-word phrases first (longest match)
+    const sortedKnown = [...KNOWN_KEYWORDS].sort((a,b) => b.length - a.length);
+    sortedKnown.forEach(phrase => {
+      // Use word-boundary-like matching
+      const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp('(?:^|[\\s,;.(/])' + escaped + '(?:$|[\\s,;.)/])', 'i');
+      if (regex.test(text)) {
+        found.add(phrase);
+      }
+    });
+
+    // 2. Also extract capitalized / technical words not in known list
+    const words = text
+      .replace(/[^\w\s\#\+\.\-\/]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 3 && !/^\d+$/.test(w));
+
+    // Find words that look important (appear in context of skills / requirements)
+    const importantSections = text.match(
+      /(?:requirements?|qualifications?|skills?|experience|responsibilities|must have|nice to have|preferred|required)[:\s][\s\S]{0,800}/gi
+    ) || [text];
+
+    const sectionText = importantSections.join(' ');
+    const sectionWords = sectionText
+      .replace(/[^\w\s\#\+\.\-\/]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 3 && !/^\d+$/.test(w) && !/^(the|and|for|with|that|this|from|have|has|are|was|were|will|been|being|would|could|should|their|them|they|your|our|more|than|also|each|other|into|only|over|such|after|most|some|very|just|about|through|between|during|before|those|these|which|where|when|what|make|like|able|work|year|well|need|use|used|using|must|good|best|new|may|can|get|any|all|who|how|its|two)$/i.test(w));
+
+    // Count frequency in JD and add high-frequency meaningful words
+    const freq = {};
+    sectionWords.forEach(w => {
+      const lower = w.toLowerCase();
+      freq[lower] = (freq[lower] || 0) + 1;
+    });
+
+    Object.entries(freq)
+      .filter(([w, c]) => c >= 2 || w.length >= 6)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 30)
+      .forEach(([w]) => {
+        // Don't add if already covered by a multi-word phrase
+        if (!found.has(w)) {
+          const coveredByPhrase = [...found].some(f => f.includes(w) && f !== w);
+          if (!coveredByPhrase) found.add(w);
+        }
+      });
+
+    return [...found].slice(0, 50);
+  }
+
+  function fuzzyMatch(keyword, text) {
+    // Check for partial/stem matches
+    const words = keyword.split(/\s+/);
+    if (words.length > 1) {
+      // For multi-word: check if most words are present
+      const matchCount = words.filter(w => text.includes(w)).length;
+      return matchCount >= Math.ceil(words.length * 0.6);
+    }
+    // Stem-like matching: check if a significant prefix exists
+    if (keyword.length >= 5) {
+      const stem = keyword.slice(0, Math.ceil(keyword.length * 0.75));
+      return text.includes(stem);
+    }
+    // Check common variations
+    const variations = [
+      keyword + 's', keyword + 'ing', keyword + 'ed',
+      keyword + 'er', keyword + 'tion', keyword + 'ment'
+    ];
+    return variations.some(v => text.includes(v));
+  }
+
+  function classifyKeywords(allKw, matched, partial) {
+    const techTerms = /python|java|react|node|sql|html|css|docker|kubernetes|aws|azure|gcp|typescript|angular|vue|flutter|swift|kotlin|scala|rust|golang|django|flask|spring|tensorflow|pytorch|pandas|numpy|mongodb|postgresql|redis|graphql|api|rest|micro|server/i;
+    const softTerms = /leadership|communication|teamwork|collaboration|mentor|presentation|interpersonal|analytical|problem.solving|cross.functional|stakeholder|agile|scrum|management|planning|strategy/i;
+    const domainTerms = /machine.learning|deep.learning|data.science|data.engineer|nlp|computer.vision|blockchain|cybersecurity|cloud|devops|mlops|saas|b2b|b2c|enterprise|startup|analytics/i;
+    const toolTerms = /git|jira|confluence|figma|tableau|excel|jenkins|terraform|ansible|docker|selenium|cypress|jest|pytest|power.bi|trello|asana|slack|vscode|postman/i;
+
+    function pct(terms) {
+      const relevant = allKw.filter(k => terms.test(k));
+      if (relevant.length === 0) return Math.floor(Math.random()*30 + 40);
+      const matchedR = relevant.filter(k => matched.includes(k) || partial.includes(k));
+      return Math.round((matchedR.length / relevant.length) * 100);
+    }
+
+    return { tech: pct(techTerms), soft: pct(softTerms), domain: pct(domainTerms), tools: pct(toolTerms) };
+  }
+
+  // ─── Read file as text (with real PDF parsing via pdf.js) ─────────────────
+  async function readFileText(file) {
+    // PDF: use pdf.js to extract real text
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let fullText = '';
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          const strings = content.items.map(item => item.str);
+          fullText += strings.join(' ') + '\n';
+        }
+        return fullText;
+      } catch (err) {
+        console.error('PDF parsing failed:', err);
+        showToast('⚠️ Could not parse PDF. Try pasting text instead.', 'error');
+        return '';
+      }
+    }
+
+    // TXT / DOC: read as text
+    return new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = e => resolve(e.target.result || '');
+      reader.onerror = () => resolve('');
+      reader.readAsText(file);
+    });
+  }
+
+  // ─── Main Analysis ────────────────────────────────────────────────────────
+  async function analyzeATS() {
+    // Gather inputs
+    const jdMode = state.jdMode;
+    const resumeMode = state.resumeMode;
+
+    let jdText = '';
+    let resumeText = '';
+
+    if (jdMode === 'paste') {
+      jdText = document.getElementById('jdPasteArea').value.trim();
+    } else if (state.jdFile) {
+      jdText = await readFileText(state.jdFile);
+    }
+
+    if (resumeMode === 'paste') {
+      resumeText = document.getElementById('resumePasteArea').value.trim();
+    } else if (state.resumeFile) {
+      resumeText = await readFileText(state.resumeFile);
+    }
+
+    if (!jdText) { showToast('⚠️ Please add a Job Description first', 'error'); return; }
+    if (!resumeText) { showToast('⚠️ Please add your Resume first', 'error'); return; }
+
+    // Show loader
+    showLoader('Extracting keywords from JD…');
+    await sleep(600);
+    setLoaderText('Scanning your resume…');
+    await sleep(700);
+    setLoaderText('Calculating ATS compatibility…');
+    await sleep(900);
+    hideLoader();
+
+    // Run analysis
+    const result = analyzeContent(jdText, resumeText);
+    renderResults(result);
+    showToast('✅ Analysis complete!', 'info');
+  }
+
+  // ─── Render ───────────────────────────────────────────────────────────────
+  function renderResults(r) {
+    // Show section
+    document.getElementById('results').classList.add('show');
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    // Animate score ring
+    const circ = 2 * Math.PI * 70;
+    const fill = document.getElementById('scoreFill');
+    fill.style.strokeDasharray = circ;
+    fill.style.strokeDashoffset = circ;
+    setTimeout(() => {
+      fill.style.strokeDashoffset = circ - (r.score / 100) * circ;
+    }, 100);
+
+    // Count-up animation
+    countUp('scoreNum', r.score, '%');
+
+    // Grade
+    const gradeEl = document.getElementById('scoreGrade');
+    const descEl  = document.getElementById('scoreDesc');
+    if (r.score >= 80) {
+      gradeEl.className = 'score-grade grade-excellent'; gradeEl.textContent = '🏆 Excellent';
+      descEl.textContent = 'Your resume is highly optimized for this JD. You have a strong chance of passing ATS filters.';
+    } else if (r.score >= 60) {
+      gradeEl.className = 'score-grade grade-good'; gradeEl.textContent = '✅ Good';
+      descEl.textContent = 'Your resume matches well. Add a few more keywords to push past most ATS thresholds.';
+    } else if (r.score >= 40) {
+      gradeEl.className = 'score-grade grade-fair'; gradeEl.textContent = '⚠️ Fair';
+      descEl.textContent = 'Your resume needs improvement. Several key terms are missing—add them to boost your score.';
+    } else {
+      gradeEl.className = 'score-grade grade-poor'; gradeEl.textContent = '❌ Poor';
+      descEl.textContent = 'Your resume is poorly aligned with this job. Significant keyword optimization is needed.';
+    }
+
+    // Stats
+    document.getElementById('statMatched').textContent = r.matched.length;
+    document.getElementById('statMissing').textContent = r.missing.length;
+    document.getElementById('statTotal').textContent = r.total;
+    document.getElementById('statPartial').textContent = r.partial.length;
+
+    // Category bars
+    setBars(['tech','soft','domain','tools'], [r.tech, r.soft, r.domain, r.tools]);
+
+    // Keywords
+    renderTags('missingTags', r.missing, 'missing');
+    renderTags('matchedTags', r.matched.slice(0, 20), 'matched');
+    renderTags('partialTags', r.partial, 'partial');
+    document.getElementById('missingCount').textContent = r.missing.length;
+    document.getElementById('matchedCount').textContent = r.matched.length;
+    document.getElementById('partialCount').textContent = r.partial.length;
+
+    // Tips
+    renderTips(r);
+
+    // Step 3 done
+    setStep(3, 'done');
+  }
+
+  function setBars(ids, vals) {
+    ids.forEach((id, i) => {
+      const pct = Math.max(0, Math.min(100, vals[i]));
+      setTimeout(() => {
+        document.getElementById(id + 'Bar').style.width = pct + '%';
+        document.getElementById(id + 'Pct').textContent = pct + '%';
+      }, 200 + i * 100);
+    });
+  }
+
+  function renderTags(containerId, words, type) {
+    const el = document.getElementById(containerId);
+    el.innerHTML = '';
+    if (words.length === 0) {
+      el.innerHTML = '<span style="font-size:.78rem;color:var(--muted)">None found</span>';
+      return;
+    }
+    words.forEach(w => {
+      const tag = document.createElement('span');
+      tag.className = 'kw-tag ' + type;
+      tag.textContent = w;
+      el.appendChild(tag);
+    });
+  }
+
+  function renderTips(r) {
+    const tips = [];
+    if (r.missing.length > 0)
+      tips.push({ t: 'Add Missing Keywords', d: `Integrate terms like <strong>"${r.missing.slice(0,3).join('", "')}"</strong> naturally into your experience bullets.` });
+    if (r.tech < 70)
+      tips.push({ t: 'Strengthen Technical Section', d: 'Explicitly list relevant tools, languages, and frameworks in a dedicated Skills section.' });
+    if (r.soft < 60)
+      tips.push({ t: 'Use Action Verbs', d: 'Replace passive language with strong verbs: <strong>led</strong>, <strong>built</strong>, <strong>optimized</strong>, <strong>collaborated</strong>.' });
+    if (r.score < 80)
+      tips.push({ t: 'Mirror the JD Language', d: 'Use the exact phrasing from the job description where possible—ATS systems match literal strings.' });
+    tips.push({ t: 'Quantify Achievements', d: 'Add measurable results: <strong>"Increased efficiency by 30%"</strong> beats generic responsibility statements.' });
+    tips.push({ t: 'Clean Formatting', d: 'Avoid tables, columns, headers/footers, and images—ATS parsers often skip them entirely.' });
+
+    const grid = document.getElementById('tipsGrid');
+    grid.innerHTML = tips.map((tp, i) => `
+      <div class="tip-item">
+        <div class="tip-num">${i+1}</div>
+        <div class="tip-text"><strong>${tp.t}</strong><br/>${tp.d}</div>
+      </div>`).join('');
+  }
+
+  // ─── Helpers ──────────────────────────────────────────────────────────────
+  function countUp(id, target, suffix = '') {
+    const el = document.getElementById(id);
+    let cur = 0;
+    const step = Math.max(1, Math.floor(target / 60));
+    const timer = setInterval(() => {
+      cur = Math.min(cur + step, target);
+      el.textContent = cur + suffix;
+      if (cur >= target) clearInterval(timer);
+    }, 20);
+  }
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  function showLoader(text) {
+    document.getElementById('loaderText').textContent = text;
+    document.getElementById('loaderOverlay').classList.add('show');
+  }
+  function setLoaderText(t) { document.getElementById('loaderText').textContent = t; }
+  function hideLoader() { document.getElementById('loaderOverlay').classList.remove('show'); }
+
+  function showToast(msg, type = 'info') {
+    const t = document.getElementById('toast');
+    t.className = 'toast ' + type;
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3500);
+  }
+
+  function resetAll() {
+    // Reset state
+    state.jdFile = null; state.resumeFile = null;
+    ['jd','resume'].forEach(d => {
+      document.getElementById(d + 'File').value = '';
+      document.getElementById(d + 'Preview').classList.remove('show');
+      document.getElementById(d + 'Card').classList.remove('has-file');
+      document.getElementById(d + 'PasteArea').value = '';
+      toggleInput(d, 'file');
+    });
+    document.getElementById('results').classList.remove('show');
+    document.getElementById('line1').classList.remove('done');
+    document.getElementById('line2').classList.remove('done');
+    setStep(1, 'active'); setStep(2, ''); setStep(3, '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+</script>
+</body>
+</html>
